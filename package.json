@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "node scripts/engine.cjs && next build",
-    "start": "next start -H 0.0.0.0"
+    "start": "next start -H 0.0.0.0",
+    "test": "node scripts/engine.cjs && node --test tests/*.test.cjs"
   },
   "dependencies": {
     "next": "^15.5.0",
