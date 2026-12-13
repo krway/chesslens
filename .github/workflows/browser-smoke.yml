@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 jobs:
   browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -30,12 +30,15 @@ jobs:
                 await page.goto('http://localhost:3000');
                 await page.locator('.board-frame [data-square]').first().waitFor();
                 const frame = page.locator('.board-frame');
+                await page.evaluate(() => document.fonts.ready);
                 const before = await frame.boundingBox();
-                await page.getByRole('button',{name:'▶',exact:true}).click();
+                const scrollBefore = await page.evaluate(() => scrollY);
+                await page.getByRole('button',{name:/^(Next move|▶)$/}).click();
                 await page.getByText('Move 1 / 7',{exact:true}).waitFor();
                 await page.waitForTimeout(250);
                 const after = await frame.boundingBox();
-                assert.ok(Math.abs(before.width-after.width)<2 && Math.abs(before.y-after.y)<2,'board layout shifted');
+                const scrollAfter = await page.evaluate(() => scrollY);
+                assert.ok(Math.abs(before.width-after.width)<2 && Math.abs(before.y+scrollBefore-after.y-scrollAfter)<2,`board layout shifted at ${width}: ${JSON.stringify({before,after,scrollBefore,scrollAfter})}`);
                 await page.getByRole('button',{name:'Explore variation'}).click();
                 await page.getByRole('button',{name:'Return to replay'}).click();
                 await page.getByText('Move 1 / 7',{exact:true}).waitFor();
