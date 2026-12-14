@@ -25,9 +25,10 @@ jobs:
           (async () => {
             const browser = await chromium.launch();
             try {
+              for (const base of ['http://localhost:3000', 'https://chesslens-op6x.onrender.com']) {
               for (const width of [1280, 390]) {
                 const page = await browser.newPage({viewport:{width,height:900}});
-                await page.goto('http://localhost:3000');
+                await page.goto(base, {timeout:120000});
                 await page.locator('.board-frame [data-square]').first().waitFor();
                 const frame = page.locator('.board-frame');
                 await page.evaluate(() => document.fonts.ready);
@@ -40,7 +41,25 @@ jobs:
                 const scrollAfter = await page.evaluate(() => scrollY);
                 assert.ok(Math.abs(before.width-after.width)<2 && Math.abs(before.y+scrollBefore-after.y-scrollAfter)<2,`board layout shifted at ${width}: ${JSON.stringify({before,after,scrollBefore,scrollAfter})}`);
                 await page.getByRole('button',{name:'Explore variation'}).click();
+                const square = id => frame.locator('[data-square="'+id+'"]');
+                const drag = async (from,to) => {
+                  await square(from).scrollIntoViewIfNeeded();
+                  const a=await square(from).boundingBox(), b=await square(to).boundingBox();
+                  await page.mouse.move(a.x+a.width/2,a.y+a.height/2);
+                  await page.mouse.down();
+                  await page.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:15});
+                  await page.mouse.up();
+                  await page.waitForTimeout(350);
+                };
+                const position = async () => frame.locator('[data-square]').evaluateAll(nodes=>nodes.map(n=>[n.getAttribute('data-square'),n.querySelector('[data-piece]')?.getAttribute('data-piece')||n.querySelector('svg')?.outerHTML||'']));
+                const initial = await position();
+                await drag('e7','e4');
+                assert.deepEqual(await position(),initial,'illegal move changed board');
+                await drag('e7','e5');
+                assert.notDeepEqual(await position(),initial,'legal drag did not change board');
                 await page.getByRole('button',{name:'Return to replay'}).click();
+                await page.waitForTimeout(350);
+                assert.deepEqual(await position(),initial,'variation corrupted replay');
                 await page.getByText('Move 1 / 7',{exact:true}).waitFor();
                 assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'horizontal overflow');
                 await page.getByRole('button',{name:'Save game',exact:true}).click();
@@ -49,6 +68,7 @@ jobs:
                 await page.getByText('Saved games (1)',{exact:true}).waitFor();
                 await page.close();
               }
+            }
             } finally { await browser.close(); }
           })().catch(e=>{console.error(e);process.exit(1)});
           JS
