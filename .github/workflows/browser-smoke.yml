@@ -35,7 +35,7 @@ jobs:
                 const before = await frame.boundingBox();
                 const scrollBefore = await page.evaluate(() => scrollY);
                 await page.getByRole('button',{name:/^(Next move|▶)$/}).click();
-                await page.getByText('Move 1 / 7',{exact:true}).waitFor();
+                await page.getByText(/^(?:Half-move|Move) 1 \/ 7$/).waitFor();
                 await page.waitForTimeout(250);
                 const after = await frame.boundingBox();
                 const scrollAfter = await page.evaluate(() => scrollY);
@@ -53,6 +53,7 @@ jobs:
                 };
                 const position = async () => frame.locator('[data-square]').evaluateAll(nodes=>nodes.map(n=>[n.getAttribute('data-square'),n.querySelector('[data-piece]')?.getAttribute('data-piece')||n.querySelector('svg')?.outerHTML||'']));
                 const initial = await position();
+                console.log(`Testing ${base} at ${width}px`);
                 await drag('e7','e4');
                 assert.deepEqual(await position(),initial,'illegal move changed board');
                 await drag('e7','e5');
@@ -60,7 +61,7 @@ jobs:
                 await page.getByRole('button',{name:'Return to replay'}).click();
                 await page.waitForTimeout(350);
                 assert.deepEqual(await position(),initial,'variation corrupted replay');
-                await page.getByText('Move 1 / 7',{exact:true}).waitFor();
+                await page.getByText(/^(?:Half-move|Move) 1 \/ 7$/).waitFor();
                 assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'horizontal overflow');
                 await page.getByRole('button',{name:'Save game',exact:true}).click();
                 await page.getByText('Saved games (1)',{exact:true}).waitFor();
